@@ -1,0 +1,5 @@
+{
+  "name": "AI YouTube Video Analyzer",
+  "description": "Analyze YouTube videos using Gemini AI to get summaries, SEO keywords, and engagement insights.",
+  "requestFramePermissions": []
+}
