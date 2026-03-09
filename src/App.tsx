@@ -17,6 +17,10 @@ import {
   Eye,
   AlertCircle,
   Sparkles,
+  Clock,
+  Copy,
+  Download,
+  Check,
   ChevronRight,
   ChevronDown,
   ExternalLink
@@ -51,6 +55,7 @@ interface AIAnalysis {
   engagementAnalysis: string;
   overallRating: string;
   viralProbability: number; // Percentage from 0 to 100
+  recommendedUploadTime: string; // e.g., "6:00 PM"
 }
 
 // Circular Progress Component
@@ -156,6 +161,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [videoData, setVideoData] = useState<VideoMetadata | null>(null);
   const [analysis, setAnalysis] = useState<AIAnalysis | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const extractVideoId = (url: string) => {
     const patterns = [
@@ -230,7 +236,8 @@ export default function App() {
     4. 5-10 SEO keyword suggestions.
     5. An analysis of the engagement (likes/views ratio, etc).
     6. An overall rating of the video content quality and potential (e.g., 8.5/10).
-    7. A "viral probability" percentage (0-100) based on current trends, engagement, and content hook potential. ${isShort ? 'Consider the high-velocity nature of Shorts.' : ''}`;
+    7. A "viral probability" percentage (0-100) based on current trends, engagement, and content hook potential. ${isShort ? 'Consider the high-velocity nature of Shorts.' : ''}
+    8. A "recommended upload time" (e.g., "6:45 PM") that would be optimal for this specific niche and target audience to maximize initial views.`;
 
     const response = await ai.models.generateContent({
       model,
@@ -250,13 +257,42 @@ export default function App() {
             engagementAnalysis: { type: Type.STRING },
             overallRating: { type: Type.STRING },
             viralProbability: { type: Type.NUMBER },
+            recommendedUploadTime: { type: Type.STRING },
           },
-          required: ["topicSummary", "contentCategory", "audienceType", "seoKeywords", "engagementAnalysis", "overallRating", "viralProbability"]
+          required: ["topicSummary", "contentCategory", "audienceType", "seoKeywords", "engagementAnalysis", "overallRating", "viralProbability", "recommendedUploadTime"]
         }
       }
     });
 
     return JSON.parse(response.text);
+  };
+
+  const handleCopyDescription = () => {
+    if (videoData?.description) {
+      navigator.clipboard.writeText(videoData.description);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const downloadThumbnail = async () => {
+    if (!videoData) return;
+    try {
+      // Use the highest quality thumbnail available
+      const response = await fetch(videoData.thumbnail);
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `youtube-thumbnail-${videoData.id}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      // Fallback: open in new tab if fetch fails (CORS)
+      window.open(videoData.thumbnail, '_blank');
+    }
   };
 
   const handleAnalyze = async (e: React.FormEvent) => {
@@ -293,6 +329,15 @@ export default function App() {
     if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
     if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
     return n.toString();
+  };
+
+  const formatTime = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return date.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
   };
 
   const getRatingLabel = (prob: number) => {
@@ -408,23 +453,34 @@ export default function App() {
                   exit={{ opacity: 0, x: -20 }}
                   className="space-y-6"
                 >
-                  <div className="relative aspect-video rounded-2xl overflow-hidden border border-white/10 group">
-                    <img 
-                      src={videoData.thumbnail} 
-                      alt={videoData.title}
-                      className="w-full h-full object-cover transition duration-500 group-hover:scale-105"
-                      referrerPolicy="no-referrer"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                    <a 
-                      href={`https://youtube.com/watch?v=${videoData.id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="absolute bottom-4 right-4 bg-white/10 hover:bg-white/20 backdrop-blur-md p-2 rounded-lg transition-colors"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                    </a>
-                  </div>
+                    <div className="relative aspect-video rounded-2xl overflow-hidden border border-white/10 group">
+                      <img 
+                        src={videoData.thumbnail} 
+                        alt={videoData.title}
+                        className="w-full h-full object-cover transition duration-500 group-hover:scale-105"
+                        referrerPolicy="no-referrer"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                      
+                      <div className="absolute bottom-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                        <button 
+                          onClick={downloadThumbnail}
+                          title="Download HD Thumbnail"
+                          className="bg-white/10 hover:bg-emerald-500 backdrop-blur-md p-2 rounded-lg transition-colors text-white"
+                        >
+                          <Download className="w-4 h-4" />
+                        </button>
+                        <a 
+                          href={`https://youtube.com/watch?v=${videoData.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Open on YouTube"
+                          className="bg-white/10 hover:bg-white/20 backdrop-blur-md p-2 rounded-lg transition-colors text-white"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                      </div>
+                    </div>
 
                   <div className="space-y-4">
                     <h3 className="text-2xl font-bold leading-tight">{videoData.title}</h3>
@@ -447,11 +503,29 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="bg-white/5 border border-white/10 p-6 rounded-2xl">
-                      <h4 className="text-xs font-bold uppercase tracking-widest text-white/40 mb-4 flex items-center gap-2">
-                        <BarChart3 className="w-4 h-4" />
-                        Description Snippet
-                      </h4>
+                    <div className="bg-white/5 border border-white/10 p-6 rounded-2xl relative group/desc">
+                      <div className="flex items-center justify-between mb-4">
+                        <h4 className="text-xs font-bold uppercase tracking-widest text-white/40 flex items-center gap-2">
+                          <BarChart3 className="w-4 h-4" />
+                          Description Snippet
+                        </h4>
+                        <button 
+                          onClick={handleCopyDescription}
+                          className="text-[10px] uppercase tracking-widest font-bold flex items-center gap-1.5 px-2 py-1 rounded bg-white/5 hover:bg-emerald-500/20 hover:text-emerald-400 transition-all text-white/40"
+                        >
+                          {copied ? (
+                            <>
+                              <Check className="w-3 h-3" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              Copy
+                            </>
+                          )}
+                        </button>
+                      </div>
                       <p className="text-sm text-white/60 line-clamp-6 leading-relaxed">
                         {videoData.description || "No description provided."}
                       </p>
@@ -485,6 +559,23 @@ export default function App() {
                     </h3>
                     <div className="px-4 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-emerald-400 text-sm font-bold">
                       {analysis.overallRating} Rating
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="bg-white/5 border border-white/10 p-6 rounded-2xl">
+                      <h4 className="text-xs font-bold uppercase tracking-widest text-white/40 mb-2 flex items-center gap-2">
+                        <Clock className="w-4 h-4" />
+                        Actual Upload Time
+                      </h4>
+                      <p className="text-2xl font-black text-white">{formatTime(videoData.publishedAt)}</p>
+                    </div>
+                    <div className="bg-white/5 border border-emerald-500/20 p-6 rounded-2xl bg-emerald-500/5">
+                      <h4 className="text-xs font-bold uppercase tracking-widest text-emerald-500/60 mb-2 flex items-center gap-2">
+                        <Sparkles className="w-4 h-4" />
+                        AI Recommended Time
+                      </h4>
+                      <p className="text-2xl font-black text-emerald-400">{analysis.recommendedUploadTime}</p>
                     </div>
                   </div>
 
